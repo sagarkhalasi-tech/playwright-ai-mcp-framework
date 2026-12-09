@@ -11,7 +11,10 @@ export default defineConfig({
   retries: env.isCI ? 2 : 0,
   workers: env.isCI ? 2 : undefined,
   timeout: 30_000,
-  expect: { timeout: 5_000 },
+  expect: {
+    timeout: 5_000,
+    toHaveScreenshot: { maxDiffPixelRatio: 0.03 },
+  },
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
@@ -27,6 +30,12 @@ export default defineConfig({
   },
   projects: [
     { name: 'ui', testDir: './tests/ui', use: { ...devices['Desktop Chrome'] } },
+    { name: 'a11y', testDir: './tests/a11y', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'visual',
+      testDir: './tests/visual',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } },
+    },
     { name: 'api', testDir: './tests/api' },
   ],
   // Starts the local demo shop by itself, on your machine and in CI.
