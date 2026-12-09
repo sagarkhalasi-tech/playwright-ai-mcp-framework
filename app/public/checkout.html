@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout - Demo Shop</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <h1>Checkout</h1>
+      <form id="checkout-form" novalidate>
+        <label for="name">Full name</label>
+        <input id="name" name="name" autocomplete="name" />
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" />
+        <label for="address">Address</label>
+        <input id="address" name="address" autocomplete="street-address" />
+        <p id="checkout-error" class="error" role="alert" hidden></p>
+        <p><button type="submit">Place order</button></p>
+      </form>
+      <section id="confirmation" hidden aria-live="polite">
+        <h2>Thank you for your order!</h2>
+        <p>Your order number is <strong data-testid="order-id"></strong></p>
+        <p>Total paid: <span data-testid="order-total"></span></p>
+        <a href="/index.html">Continue shopping</a>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+    <script>
+      requireLogin();
+      renderHeader();
+      document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const error = document.getElementById('checkout-error');
+        error.hidden = true;
+        try {
+          const order = await api('/api/checkout', {
+            method: 'POST',
+            body: {
+              name: document.getElementById('name').value,
+              email: document.getElementById('email').value,
+              address: document.getElementById('address').value,
+            },
+          });
+          document.getElementById('checkout-form').hidden = true;
+          document.getElementById('confirmation').hidden = false;
+          document.querySelector('[data-testid="order-id"]').textContent = order.id;
+          document.querySelector('[data-testid="order-total"]').textContent = money(order.totals.total);
+          refreshCartCount();
+        } catch (err) {
+          error.textContent = err.data?.fields
+            ? `Please check: ${err.data.fields.join(', ')}`
+            : err.message;
+          error.hidden = false;
+        }
+      });
+    </script>
+  </body>
+</html>
