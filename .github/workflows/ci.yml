@@ -21,9 +21,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:app
 
-  e2e:
-    name: Playwright tests
+  smoke:
+    name: Smoke tests
     runs-on: ubuntu-latest
+    needs: quality
+    env:
+      LLM_PROVIDER: mock
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +35,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # Fast gate: only tests tagged @smoke. If this fails, the full run is skipped.
+      - run: npm run test:smoke
+
+  e2e:
+    name: Playwright tests
+    runs-on: ubuntu-latest
+    needs: smoke
+    env:
+      LLM_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Generated tests must match what the (mock) AI generator makes today.
+      - run: npm run ai:check
       # Playwright starts the local demo shop itself (webServer in playwright.config.ts).
       - run: npm test
       - name: Upload HTML report

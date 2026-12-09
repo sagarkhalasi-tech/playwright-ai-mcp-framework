@@ -37,6 +37,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } },
     },
     { name: 'api', testDir: './tests/api' },
+    { name: 'ai', testDir: './tests/ai' },
+    {
+      name: 'generated',
+      testDir: './tests/generated',
+      use: { ...devices['Desktop Chrome'] },
+    },
   ],
   // Starts the local demo shop by itself, on your machine and in CI.
   webServer: {
