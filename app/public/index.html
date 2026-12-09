@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Products - Demo Shop</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <h1>Products</h1>
+      <div class="toolbar">
+        <div>
+          <label for="search">Search</label>
+          <input id="search" type="search" placeholder="Search products" />
+        </div>
+        <div>
+          <label for="category">Category</label>
+          <select id="category">
+            <option value="">All</option>
+            <option value="books">Books</option>
+            <option value="gadgets">Gadgets</option>
+            <option value="home">Home</option>
+          </select>
+        </div>
+      </div>
+      <p id="message" role="status" class="success" hidden></p>
+      <ul id="product-list" class="grid" aria-label="Product list"></ul>
+    </main>
+    <script src="/app.js"></script>
+    <script>
+      const list = document.getElementById('product-list');
+      const message = document.getElementById('message');
+
+      async function loadProducts() {
+        const q = document.getElementById('search').value;
+        const category = document.getElementById('category').value;
+        const params = new URLSearchParams({ ...(q && { q }), ...(category && { category }) });
+        const products = await api(`/api/products?${params}`);
+        list.innerHTML = products.length
+          ? products
+              .map(
+                (p) => `
+          <li class="card" data-testid="product-card" data-product-id="${p.id}">
+            <div class="emoji" aria-hidden="true">${p.emoji}</div>
+            <h2>${p.name}</h2>
+            <p class="muted">${p.category}</p>
+            <p class="price">${money(p.price)}</p>
+            <button data-add="${p.id}" ${p.stock === 0 ? 'disabled' : ''}>
+              ${p.stock === 0 ? 'Out of stock' : 'Add to cart'}
+            </button>
+          </li>`,
+              )
+              .join('')
+          : '<li>No products found</li>';
+      }
+
+      list.addEventListener('click', async (e) => {
+        const id = e.target.dataset?.add;
+        if (!id) return;
+        if (!localStorage.getItem('token')) return (location.href = '/login.html');
+        message.hidden = true;
+        try {
+          await api('/api/cart', { method: 'POST', body: { productId: Number(id), qty: 1 } });
+          message.textContent = 'Added to cart';
+          message.hidden = false;
+          refreshCartCount();
+        } catch (err) {
+          message.textContent = err.message;
+          message.className = 'error';
+          message.hidden = false;
+        }
+      });
+
+      document.getElementById('search').addEventListener('input', loadProducts);
+      document.getElementById('category').addEventListener('change', loadProducts);
+      renderHeader();
+      loadProducts();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cart - Demo Shop</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <h1>Your cart</h1>
+      <p id="empty" hidden>Your cart is empty.</p>
+      <table id="cart-table" hidden>
+        <caption class="muted">Items in your cart</caption>
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col">Qty</th>
+            <th scope="col">Price</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="cart-body"></tbody>
+      </table>
+      <div id="totals" class="totals" hidden>
+        <p>Subtotal: <span data-testid="subtotal"></span></p>
+        <p>Tax (8%): <span data-testid="tax"></span></p>
+        <p>Shipping: <span data-testid="shipping"></span></p>
+        <p><strong>Total: <span data-testid="total"></span></strong></p>
+        <a class="button" href="/checkout.html">Go to checkout</a>
+      </div>
+    </main>
+    <script src="/app.js"></script>
+    <script>
+      requireLogin();
+      async function render() {
+        const { items, totals } = await api('/api/cart');
+        document.getElementById('empty').hidden = items.length > 0;
+        document.getElementById('cart-table').hidden = items.length === 0;
+        document.getElementById('totals').hidden = items.length === 0;
+        document.getElementById('cart-body').innerHTML = items
+          .map(
+            (i) => `
+          <tr data-testid="cart-row">
+            <td>${i.name}</td><td>${i.qty}</td><td>${money(i.price * i.qty)}</td>
+            <td><button class="secondary" data-remove="${i.id}" aria-label="Remove ${i.name}">Remove</button></td>
+          </tr>`,
+          )
+          .join('');
+        for (const [key, value] of Object.entries(totals)) {
+          const el = document.querySelector(`[data-testid="${key}"]`);
+          if (el) el.textContent = money(value);
+        }
+        refreshCartCount();
+      }
+      document.getElementById('cart-body').addEventListener('click', async (e) => {
+        const id = e.target.dataset?.remove;
+        if (id) {
+          await api(`/api/cart/${id}`, { method: 'DELETE' });
+          render();
+        }
+      });
+      renderHeader();
+      render();
+    </script>
+  </body>
+</html>
