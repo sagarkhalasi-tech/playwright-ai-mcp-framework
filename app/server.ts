@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Store, USERS } from './store.ts';
 
-type AuthedRequest = Request & { user: string };
+type AuthedRequest = Request & { user: string; token: string };
 
 export function createApp(store = new Store()) {
   const app = express();
@@ -16,6 +16,7 @@ export function createApp(store = new Store()) {
     const user = store.sessions.get(token);
     if (!user) return res.status(401).json({ error: 'Not logged in' });
     (req as AuthedRequest).user = user;
+    (req as AuthedRequest).token = token;
     next();
   };
 
@@ -52,8 +53,8 @@ export function createApp(store = new Store()) {
     res.json(product);
   });
 
-  const cartView = (user: string) => {
-    const lines = store.cart(user);
+  const cartView = (cartKey: string) => {
+    const lines = store.cart(cartKey);
     return {
       items: lines.map((l) => ({
         ...store.products.find((p) => p.id === l.productId)!,
@@ -63,35 +64,35 @@ export function createApp(store = new Store()) {
     };
   };
 
-  app.get('/api/cart', requireAuth, (req, res) => res.json(cartView((req as AuthedRequest).user)));
+  app.get('/api/cart', requireAuth, (req, res) => res.json(cartView((req as AuthedRequest).token)));
 
   app.post('/api/cart', requireAuth, (req, res) => {
-    const user = (req as AuthedRequest).user;
+    const cartKey = (req as AuthedRequest).token;
     const { productId, qty = 1 } = req.body ?? {};
     const product = store.products.find((p) => p.id === Number(productId));
     if (!product) return res.status(404).json({ error: 'Product not found' });
     if (!Number.isInteger(qty) || qty < 1)
       return res.status(400).json({ error: 'Invalid quantity' });
-    const line = store.cart(user).find((l) => l.productId === product.id);
+    const line = store.cart(cartKey).find((l) => l.productId === product.id);
     const wanted = (line?.qty ?? 0) + qty;
     if (wanted > product.stock) return res.status(409).json({ error: 'Not enough stock' });
     if (line) line.qty = wanted;
-    else store.cart(user).push({ productId: product.id, qty });
-    res.status(201).json(cartView(user));
+    else store.cart(cartKey).push({ productId: product.id, qty });
+    res.status(201).json(cartView(cartKey));
   });
 
   app.delete('/api/cart/:productId', requireAuth, (req, res) => {
-    const user = (req as AuthedRequest).user;
+    const cartKey = (req as AuthedRequest).token;
     store.carts.set(
-      user,
-      store.cart(user).filter((l) => l.productId !== Number(req.params.productId)),
+      cartKey,
+      store.cart(cartKey).filter((l) => l.productId !== Number(req.params.productId)),
     );
-    res.json(cartView(user));
+    res.json(cartView(cartKey));
   });
 
   app.post('/api/checkout', requireAuth, (req, res) => {
-    const user = (req as AuthedRequest).user;
-    const lines = store.cart(user);
+    const { user, token } = req as AuthedRequest;
+    const lines = store.cart(token);
     if (lines.length === 0) return res.status(400).json({ error: 'Cart is empty' });
     const { name, email, address } = req.body ?? {};
     const problems: string[] = [];
@@ -112,7 +113,7 @@ export function createApp(store = new Store()) {
       shipTo: { name, email, address },
     };
     store.orders.push(order);
-    store.carts.set(user, []);
+    store.carts.set(token, []);
     res.status(201).json(order);
   });
 
